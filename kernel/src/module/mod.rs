@@ -112,7 +112,7 @@ pub unsafe fn load_module(module: &RawModule) -> Result<Module, LoadError> {
     match resolve_export_table(module) {
         Ok(_) => {
             log_info!(
-                "Resolved export table in module {}",
+                "Resolved export table in module {}\n",
                 core::str::from_utf8(
                     &info.name[..info
                         .name
@@ -125,7 +125,7 @@ pub unsafe fn load_module(module: &RawModule) -> Result<Module, LoadError> {
         }
         Err(e) => {
             log_fail!(
-                "Failed to resolve export table in module {} with {:#?}",
+                "Failed to resolve export table in module {} with {:#?}\n",
                 core::str::from_utf8(
                     &info.name[..info
                         .name
