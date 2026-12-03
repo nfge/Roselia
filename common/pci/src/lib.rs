@@ -11,6 +11,7 @@ use alloc::format;
 
 pub mod enumerate;
 pub mod read;
+pub mod write;
 
 pub const PCI_IDS: &[u8] = include_bytes!("pci.ids");
 
