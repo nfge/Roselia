@@ -10,6 +10,7 @@ use x86_64::{
 
 use crate::{
     TASK_MANAGER,
+    cpu::xsave::CURRENT_XSAVE,
     lock::interruptlock::InterruptSpinLock,
     memory::multi_allocator::{alloc_pages, map},
     thread::{new_ctx, tmanager::TaskManager},
@@ -24,7 +25,6 @@ pub struct Scheduler {
     ready: InterruptSpinLock<VecDeque<ThreadId>>,
     current: Option<ThreadId>,
     previous: Option<ThreadId>,
-    // pub idle: ThreadId,
     pub idle: ThreadId,
     pub remaining_time: u64,
 }
@@ -51,6 +51,11 @@ impl Scheduler {
             KernelThreadStack::new(rsp, 32, top),
             ThreadState::Ready,
         )));
+
+        let p = TASK_MANAGER
+            .get_mut_by_tid(kernel_id, |t| &raw mut t.xsave as *mut u8)
+            .unwrap();
+        CURRENT_XSAVE.store(p, core::sync::atomic::Ordering::Release);
 
         let base = Box::new(Self {
             ready: InterruptSpinLock::new(VecDeque::new()),
@@ -94,10 +99,6 @@ impl Scheduler {
         self.remaining_time = TIME_MS;
 
         let task = &TASK_MANAGER;
-
-        // if let Some(tid) = task.wake_sleeper(now) {
-        //     self.ready.lock().push_back(tid);
-        // }
         let current = self.current.unwrap();
         let current_state = task.get_by_tid(self.current.unwrap(), |f| return f.state);
         let nnext = loop {
@@ -129,15 +130,16 @@ impl Scheduler {
                 t.state = kernel_api::thread::ThreadState::Ready
             });
         }
-        let new_ctx: *mut ThreadContext = task
+        let (new_ctx, new_xsave) = task
             .get_mut_by_tid(next, |t| {
                 t.state = ThreadState::Running;
-                return &raw mut t.context;
+                return (&raw mut t.context, &raw mut t.xsave as *mut u8);
             })
             .unwrap();
 
         self.previous = self.current;
         self.current = Some(next);
+        CURRENT_XSAVE.store(new_xsave, core::sync::atomic::Ordering::Release);
         self.switch_state();
         new_ctx
     }

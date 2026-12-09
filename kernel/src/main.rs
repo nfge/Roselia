@@ -18,6 +18,7 @@ mod ramfs;
 mod terminal;
 mod thread;
 mod timer;
+mod vfs;
 
 // mod uart;
 use crate::{

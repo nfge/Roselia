@@ -1,4 +1,7 @@
+pub mod xsave;
 use core::mem::MaybeUninit;
+
+use crate::thread::xsave::XSave;
 
 pub type ThreadId = u64;
 
@@ -6,6 +9,7 @@ pub struct Thread {
     pub id: ThreadId,
     pub parent_id: Option<ThreadId>,
     pub context: ThreadContext,
+    pub xsave: XSave,
     pub kernel_stack: KernelThreadStack,
     pub state: ThreadState, 
     pub exit_code: Option<i32>,
@@ -18,6 +22,7 @@ impl Thread {
             id: id,
             parent_id: None,
             context: ctx,
+            xsave: XSave::new(),
             kernel_stack: kernel_stack,
             state: state,
             exit_code: None,

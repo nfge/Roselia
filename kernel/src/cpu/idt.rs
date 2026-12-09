@@ -144,9 +144,21 @@ unsafe extern "C" fn timer_entry() {
         "push r13",
         "push r14",
         "push r15",
+
+        "mov rcx, [rip + {cur}]",
+        "mov eax, 0xFFFFFFFF",
+        "mov edx, 0xFFFFFFFF",
+        "xsave64 [rcx]",
+
         "mov rdi, rsp",
         "call {timer}",
         "mov rsp, rax",
+
+        "mov rcx, [rip + {cur}]",
+        "mov eax, 0xFFFFFFFF",
+        "mov edx, 0xFFFFFFFF",
+        "xrstor64 [rcx]",
+
         "pop r15", 
         "pop r14", 
         "pop r13", 
@@ -164,6 +176,7 @@ unsafe extern "C" fn timer_entry() {
         "pop rax",
         "iretq",
         timer = sym crate::timer::irq::timer_handler,
+        cur = sym crate::cpu::xsave::CURRENT_XSAVE
     )
 }
 
