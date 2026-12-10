@@ -9,12 +9,7 @@ use x86_64::{
 };
 
 use crate::{
-    TASK_MANAGER,
-    cpu::xsave::CURRENT_XSAVE,
-    lock::interruptlock::InterruptSpinLock,
-    memory::multi_allocator::{alloc_pages, map},
-    thread::{new_ctx, tmanager::TaskManager},
-    timer::TICKS,
+    TASK_MANAGER, cpu::{gdt::{TSS, set_pst}, xsave::CURRENT_XSAVE}, lock::interruptlock::InterruptSpinLock, memory::multi_allocator::{alloc_pages, map}, thread::{new_ctx, tmanager::TaskManager}, timer::TICKS,
 };
 
 pub const TIME_MS: u64 = 8;
@@ -130,12 +125,14 @@ impl Scheduler {
                 t.state = kernel_api::thread::ThreadState::Ready
             });
         }
-        let (new_ctx, new_xsave) = task
+        let (new_ctx, new_xsave,kernel_stack_top) = task
             .get_mut_by_tid(next, |t| {
                 t.state = ThreadState::Running;
-                return (&raw mut t.context, &raw mut t.xsave as *mut u8);
+                return (&raw mut t.context, &raw mut t.xsave as *mut u8, t.kernel_stack.top);
             })
             .unwrap();
+
+        set_pst(VirtAddr::new(kernel_stack_top));
 
         self.previous = self.current;
         self.current = Some(next);

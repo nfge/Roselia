@@ -1,3 +1,5 @@
+use core::cell::UnsafeCell;
+
 use lazy_static::lazy_static;
 use x86_64::{
     VirtAddr, instructions::tables::load_tss, registers::{control::{Cr4,Cr4Flags},segmentation::{CS, DS, ES, FS, GS, SS, Segment}}, structures::{
@@ -7,8 +9,10 @@ use x86_64::{
 };
 
 lazy_static! {
-    static ref GDT: (
+    pub static ref GDT: (
         GlobalDescriptorTable,
+        SegmentSelector,
+        SegmentSelector,
         SegmentSelector,
         SegmentSelector,
         SegmentSelector
@@ -16,13 +20,33 @@ lazy_static! {
         let mut gdt = GlobalDescriptorTable::new();
         let code_sel = gdt.append(Descriptor::kernel_code_segment());
         let data_sel = gdt.append(Descriptor::kernel_data_segment());
-        let tss_sel = gdt.append(Descriptor::tss_segment(&TSS));
-        (gdt, code_sel, data_sel, tss_sel)
+        let user_data = gdt.append(Descriptor::user_data_segment());
+        let user_code = gdt.append(Descriptor::user_code_segment());
+        let tss_sel = gdt.append(unsafe {Descriptor::tss_segment_unchecked(TSS.as_ptr())});
+        (gdt, code_sel, data_sel, user_data, user_code, tss_sel)
     };
 }
+
+pub struct TSSCell(UnsafeCell<TaskStateSegment>);
+unsafe impl Sync for TSSCell {}
+
+impl TSSCell {
+    pub fn as_ptr(&self) -> *mut TaskStateSegment {
+        self.0.get()
+    }
+}
+
 lazy_static! {
-    static ref TSS: TaskStateSegment = {
+    pub static ref TSS: TSSCell = {
         let mut tss = TaskStateSegment::new();
+        tss.privilege_stack_table[0] = {
+            const STACK_SIZE: usize = 4096 * 5;
+            #[repr(align(16))]
+            struct AlighStack([u8; STACK_SIZE]);
+            static mut STACK: AlighStack = AlighStack([0; STACK_SIZE]);
+            let stack_start = VirtAddr::from_ptr(&raw const STACK);
+            stack_start + STACK_SIZE as u64
+        };
         tss.interrupt_stack_table[0] = {
             const STACK_SIZE: usize = 4096 * 5;
             #[repr(align(16))]
@@ -47,7 +71,7 @@ lazy_static! {
             let stack_start = VirtAddr::from_ptr(&raw const STACK);
             stack_start + STACK_SIZE as u64
         };
-        tss
+        TSSCell(UnsafeCell::new(tss))
     };
 }
 
@@ -66,6 +90,10 @@ pub fn init() {
         ES::set_reg(GDT.2);
         FS::set_reg(GDT.2);
         GS::set_reg(GDT.2);
-        load_tss(GDT.3);
+        load_tss(GDT.5);
     }
+}
+
+pub fn set_pst(rsp: VirtAddr) {
+    unsafe { (*TSS.as_ptr()).privilege_stack_table[0] = rsp }
 }

@@ -276,6 +276,8 @@ version = "0.1.0"
 dependencies = [
  "bitflags 2.13.2",
  "uefi",
+ "x86",
+ "x86_64",
 ]
 
 [[package]]

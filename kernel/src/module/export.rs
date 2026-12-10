@@ -3,7 +3,7 @@ use core::{ffi::c_void};
 use macpi::get::{get_ptr_table};
 use pci::{check, find_by_class, find_by_id};
 
-use crate::{ACPI_TABLE, export_symbol, logger::export::log, memory::{kalloc, kfree}, ramfs::{create_file, mkdir, read_file, write_file}, terminal::export::{kprint, kprintf, kprintfln, kprintln}, thread::{kill, spawn, spawn_box, spawnc, spawnc_box, thread_exit, thread_sleep, wait}};
+use crate::{ACPI_TABLE, export_symbol, logger::export::log, memory::{kalloc, kfree, multi_allocator::{alloc_pages, change_flags, free_pages, map}}, ramfs::{create_file, mkdir, read_file, write_file}, terminal::export::{kprint, kprintf, kprintfln, kprintln}, thread::{kill, spawn, spawn_box, spawnc, spawnc_box, thread_exit, thread_sleep, wait}};
 
 
 pub fn init_exports() {
@@ -16,6 +16,12 @@ pub fn init_exports() {
 
     export_symbol!("kalloc", kalloc);
     export_symbol!("kfree", kfree);
+    export_symbol!("kmalloc", alloc_pages);
+    export_symbol!("kmfree", free_pages);
+
+    export_symbol!("map", map);
+    export_symbol!("chmflags", change_flags);
+    
 
     export_symbol!("create", create_file);
     export_symbol!("mkdir", mkdir);

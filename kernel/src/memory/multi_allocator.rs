@@ -348,9 +348,11 @@ pub fn map(
             Ok(f) => {
                 f.flush();
             }
-            Err(MapToError::PageAlreadyMapped(eframe)) => {
-                if eframe.start_address() != frame.start_address() {
-                    return Err(MapToError::PageAlreadyMapped(eframe));
+            Err(MapToError::PageAlreadyMapped(_)) => {
+                match mapper.translate_page(page) {
+                    Ok(e) if e == frame => {}
+                    Ok(e) => return Err(MapToError::PageAlreadyMapped(e)),
+                    Err(_) => return Err(MapToError::PageAlreadyMapped(frame))
                 }
             }
             Err(e) => {

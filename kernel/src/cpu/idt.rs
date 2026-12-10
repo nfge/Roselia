@@ -33,7 +33,7 @@ lazy_static! {
         };
         idt.invalid_opcode.set_handler_fn(invalid_opcode_handler);
         idt.debug.set_handler_fn(debug_handler);
-        idt.breakpoint.set_handler_fn(breakpoint_handler);
+        idt.breakpoint.set_handler_fn(breakpoint_handler).set_privilege_level(x86_64::PrivilegeLevel::Ring3);
 
         unsafe {
             idt.general_protection_fault
@@ -91,10 +91,11 @@ extern "x86-interrupt" fn gp_handler(stack: InterruptStackFrame, code: u64) {
 }
 extern "x86-interrupt" fn debug_handler(stack: InterruptStackFrame) {
     serial_println!("[Debug] {:#?}", stack);
+    
 }
 extern "x86-interrupt" fn breakpoint_handler(_stack: InterruptStackFrame) {
-    serial_println!("Reached breakpoint at {:016x}\n", _stack.stack_pointer);
-    log!("Reached breakpoint at {:016x}\n", _stack.stack_pointer);
+    serial_println!("Reached breakpoint at {:016x} in {}\n", _stack.stack_pointer, _stack.code_segment.0);
+    log!("Reached breakpoint at {:016x} in {}\n", _stack.stack_pointer, _stack.code_segment.0);
 }
 
 extern "x86-interrupt" fn pagefault_handler(

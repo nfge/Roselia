@@ -6,6 +6,9 @@ use core::fmt::Arguments;
 use alloc::boxed::Box;
 #[cfg(feature = "alloc")]
 use alloc::vec::Vec;
+use x86_64::structures::paging::mapper::{FlagUpdateError, MapToError};
+use x86_64::{PhysAddr, VirtAddr};
+use x86_64::structures::paging::{PageTableFlags, Size4KiB};
 
 use crate::acpi_tables::mcfg::McfgEntry;
 use crate::logger::loglevel::LogLevel;
@@ -62,6 +65,15 @@ unsafe extern "Rust" {
     ) -> Option<PciDevice>;
     pub fn pci_find_by_class(mcfg_entry: &McfgEntry, class: u8, subclass: u8) -> Option<PciDevice>;
     pub fn module_panic() -> !;
+    pub fn map(
+    addr: PhysAddr,
+    virt: VirtAddr,
+    count: usize,
+    flags: PageTableFlags,
+) -> Result<(), MapToError<Size4KiB>>;
+    pub fn kmalloc(count: usize) -> Option<VirtAddr>;
+    pub fn kmfree(addr: VirtAddr, count: usize);
+    pub fn chmflags(virt: VirtAddr,count: usize, new_flags: PageTableFlags) -> Result<(),FlagUpdateError>;
 
 }
 #[cfg(feature = "alloc")]

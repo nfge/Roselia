@@ -6,6 +6,8 @@ edition = "2024"
 [dependencies]
 uefi="0.41.0"
 bitflags = "2.13.2"
+x86 = "0.52.0"
+x86_64 = "0.15.5"
 
 [features]
 module_api = []
