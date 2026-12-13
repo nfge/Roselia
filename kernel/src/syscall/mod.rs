@@ -12,14 +12,15 @@ use x86_64::{
 
 use crate::{cpu::gdt::GDT, thread::scheduler::PerCPU};
 
-static MXCSR: u32 = 0x1F80;
+pub static MXCSR: u32 = 0x1F80;
 
 pub fn init_syscall() {
     let efer = unsafe { rdmsr(IA32_EFER) };
     unsafe { wrmsr(IA32_EFER, efer | 1) };
     Star::write(GDT.4, GDT.3, GDT.1, GDT.2).unwrap();
     LStar::write(VirtAddr::new(syscall_entry as *const () as u64));
-    SFMask::write(RFlags::INTERRUPT_FLAG | RFlags::DIRECTION_FLAG);
+
+    SFMask::write(RFlags::INTERRUPT_FLAG | RFlags::DIRECTION_FLAG | RFlags::TRAP_FLAG | RFlags::ALIGNMENT_CHECK | RFlags::NESTED_TASK | RFlags::IOPL_LOW | RFlags::IOPL_HIGH);
 }
 #[unsafe(naked)]
 pub extern "C" fn syscall_entry() {
