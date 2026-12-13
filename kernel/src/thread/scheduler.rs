@@ -12,9 +12,19 @@ use crate::{
     TASK_MANAGER, cpu::{gdt::{TSS, set_pst}, xsave::CURRENT_XSAVE}, lock::interruptlock::InterruptSpinLock, memory::multi_allocator::{alloc_pages, map}, thread::{new_ctx, tmanager::TaskManager}, timer::TICKS,
 };
 
+#[repr(C)]
+pub struct PerCPU {
+    pub scheduler: Option<*mut Scheduler>,
+    pub current_kernel_stack_top: u64,
+    pub syscall_xsave: *mut u8,
+}
+
+
 pub const TIME_MS: u64 = 8;
 
 pub static SCHED_READY: AtomicBool = AtomicBool::new(false);
+
+
 
 pub struct Scheduler {
     ready: InterruptSpinLock<VecDeque<ThreadId>>,
@@ -60,22 +70,23 @@ impl Scheduler {
             remaining_time: TIME_MS,
         });
         let ptr = Box::into_raw(base);
-        unsafe { GS::write_base(VirtAddr::from_ptr(ptr)) };
+
+        unsafe { GS::write_base(VirtAddr::new(Box::into_raw(Box::new(PerCPU {scheduler: Some(ptr), current_kernel_stack_top:0, syscall_xsave: core::ptr::null_mut()})) as u64)) };
         SCHED_READY.store(true, core::sync::atomic::Ordering::Relaxed);
     }
     pub fn current() -> Option<&'static Self> {
-        let ptr = GS::read_base().as_u64() as *const Scheduler;
+        let ptr = GS::read_base().as_u64() as *const PerCPU;
         if ptr.is_null() {
             return None;
         }
-        unsafe { ptr.as_ref() }
+        unsafe { (*ptr).scheduler.and_then(|ptr| ptr.as_ref())}
     }
     pub fn current_mut() -> Option<&'static mut Self> {
-        let ptr = GS::read_base().as_u64() as *mut Scheduler;
+        let ptr = GS::read_base().as_u64() as *const PerCPU;
         if ptr.is_null() {
             None
         } else {
-            unsafe { Some(&mut *ptr) }
+            unsafe { (*ptr).scheduler.and_then(|ptr| ptr.as_mut()) }
         }
     }
     pub fn current_thread(&self) -> Option<ThreadId> {
@@ -125,14 +136,19 @@ impl Scheduler {
                 t.state = kernel_api::thread::ThreadState::Ready
             });
         }
-        let (new_ctx, new_xsave,kernel_stack_top) = task
+        let (new_ctx, new_xsave,new_syscall_xsave,kernel_stack_top) = task
             .get_mut_by_tid(next, |t| {
                 t.state = ThreadState::Running;
-                return (&raw mut t.context, &raw mut t.xsave as *mut u8, t.kernel_stack.top);
+                return (&raw mut t.context, &raw mut t.xsave as *mut u8, &raw mut t.syscall_xsave as *mut u8, t.kernel_stack.top);
             })
             .unwrap();
 
         set_pst(VirtAddr::new(kernel_stack_top));
+        let pcpu = GS::read_base().as_u64() as *mut PerCPU;
+        unsafe {
+            (*pcpu).current_kernel_stack_top = kernel_stack_top as u64;
+            (*pcpu).syscall_xsave = new_syscall_xsave;
+        }
 
         self.previous = self.current;
         self.current = Some(next);

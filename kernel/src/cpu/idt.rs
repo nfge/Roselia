@@ -94,7 +94,7 @@ extern "x86-interrupt" fn debug_handler(stack: InterruptStackFrame) {
     
 }
 extern "x86-interrupt" fn breakpoint_handler(_stack: InterruptStackFrame) {
-    serial_println!("Reached breakpoint at {:016x} in {}\n", _stack.stack_pointer, _stack.code_segment.0);
+    serial_println!("Reached breakpoint at {:016x} in {}", _stack.stack_pointer, _stack.code_segment.0);
     log!("Reached breakpoint at {:016x} in {}\n", _stack.stack_pointer, _stack.code_segment.0);
 }
 
@@ -130,20 +130,25 @@ extern "x86-interrupt" fn sci_handler(_stack: InterruptStackFrame) {
 #[unsafe(naked)]
 unsafe extern "C" fn timer_entry() {
     naked_asm!(
+        "test byte ptr [rsp + 8], 3",
+        "jz 2f",
+        "swapgs",
+        "2:",
+
         "push rax",
-        "push rbx",
-        "push rcx",
+        "push rbx", 
+        "push rcx", 
         "push rdx",
-        "push rbp",
-        "push rsi",
-        "push rdi",
+        "push rbp", 
+        "push rsi", 
+        "push rdi", 
         "push r8",
-        "push r9",
-        "push r10",
-        "push r11",
+        "push r9", 
+        "push r10", 
+        "push r11", 
         "push r12",
-        "push r13",
-        "push r14",
+        "push r13", 
+        "push r14", 
         "push r15",
 
         "mov rcx, [rip + {cur}]",
@@ -163,7 +168,7 @@ unsafe extern "C" fn timer_entry() {
         "pop r15", 
         "pop r14", 
         "pop r13", 
-        "pop r12", 
+        "pop r12",
         "pop r11", 
         "pop r10", 
         "pop r9", 
@@ -171,11 +176,17 @@ unsafe extern "C" fn timer_entry() {
         "pop rdi", 
         "pop rsi", 
         "pop rbp", 
-        "pop rdx", 
+        "pop rdx",
         "pop rcx", 
         "pop rbx", 
         "pop rax",
+
+        "test byte ptr [rsp + 8], 3",
+        "jz 3f",
+        "swapgs",
+        "3:",
         "iretq",
+
         timer = sym crate::timer::irq::timer_handler,
         cur = sym crate::cpu::xsave::CURRENT_XSAVE
     )

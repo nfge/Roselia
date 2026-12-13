@@ -19,6 +19,7 @@ mod terminal;
 mod thread;
 mod timer;
 mod vfs;
+mod syscall;
 
 // mod uart;
 use crate::{
@@ -110,6 +111,7 @@ pub extern "sysv64" fn kernel_main(boot_ptr: *const BootInfo) -> ! {
     );
     x86_64::instructions::interrupts::enable();
     timer::calibrate();
+    syscall::init_syscall();
     unsafe {
         MULTI_ALLOCATOR = Some(MultiAllocator::new(&info.memory_map));
         if let Some(allocator) = &mut *core::ptr::addr_of_mut!(MULTI_ALLOCATOR) {
