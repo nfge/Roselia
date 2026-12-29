@@ -18,7 +18,10 @@ pub mod module;
 #[cfg(feature = "module_exports")]
 pub mod exports;
 
+#[cfg(feature = "alloc")]
 pub mod thread;
+
+#[cfg(feature = "alloc")]
 pub mod container;
 
 pub mod symbol;
