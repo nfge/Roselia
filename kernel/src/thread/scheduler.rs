@@ -42,6 +42,7 @@ impl Scheduler {
 
         TASK_MANAGER.push_thread(Box::new(Thread::new(
             kernel_id,
+            Some(0),
             ThreadContext::default(),
             KernelThreadStack::new(0, 0, 0),
             ThreadState::Running,
@@ -52,6 +53,7 @@ impl Scheduler {
 
         TASK_MANAGER.push_thread(Box::new(Thread::new(
             idle_id,
+            Some(0),
             new_ctx(idle_loop as *const () as u64, 0, top),
             KernelThreadStack::new(rsp, 32, top),
             ThreadState::Ready,

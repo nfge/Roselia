@@ -1,12 +1,13 @@
 pub mod xsave;
 use core::mem::MaybeUninit;
 
-use crate::thread::xsave::XSave;
+use crate::{container::ContainerId, thread::xsave::XSave};
 
 pub type ThreadId = u64;
 
 pub struct Thread {
     pub id: ThreadId,
+    pub container_id: Option<ContainerId>,
     pub parent_id: Option<ThreadId>,
     pub context: ThreadContext,
     pub xsave: XSave,
@@ -18,9 +19,10 @@ pub struct Thread {
 }
 
 impl Thread {
-    pub const fn new(id: ThreadId, ctx: ThreadContext, kernel_stack:KernelThreadStack, state:ThreadState) -> Self {
+    pub const fn new(id: ThreadId, cid: Option<ContainerId>, ctx: ThreadContext, kernel_stack:KernelThreadStack, state:ThreadState) -> Self {
         Self {
             id: id,
+            container_id: cid,
             parent_id: None,
             context: ctx,
             xsave: XSave::new(),

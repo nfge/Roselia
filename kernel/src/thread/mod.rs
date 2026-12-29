@@ -1,7 +1,7 @@
 use core::mem::MaybeUninit;
 
 use alloc::boxed::Box;
-use kernel_api::thread::{KernelThreadStack, Thread, ThreadContext, ThreadId, ThreadState};
+use kernel_api::{container::ContainerId, thread::{KernelThreadStack, Thread, ThreadContext, ThreadId, ThreadState}};
 use x86_64::{
     registers::segmentation::{CS, SS, Segment},
     structures::paging::{PageSize, Size4KiB},
@@ -38,6 +38,7 @@ where
         let id = TASK_MANAGER.new_id();
         let mut thread = Thread::new(
             id,
+            None,
             threadctx,
             KernelThreadStack::new(base, 32, top),
             kernel_api::thread::ThreadState::Ready,
@@ -64,13 +65,43 @@ where
 
         let id = TASK_MANAGER.new_id();
         let parent = Scheduler::current().and_then(|s| s.current_thread());
+        let parent_cid = TASK_MANAGER.get_by_tid(parent.unwrap(), |t|t.container_id).unwrap_or(None);
+
         let mut thread = Thread::new(
             id,
+            parent_cid,
             threadctx,
             KernelThreadStack::new(base, 32, top),
             kernel_api::thread::ThreadState::Ready,
         );
         thread.parent_id = parent;
+        TASK_MANAGER.push_thread(Box::new(thread));
+        Scheduler::current_mut().unwrap().push_ready(id);
+
+        id
+    })
+}
+/// Spawn in container
+pub fn spawnin<F>(cid: ContainerId,f: F) -> ThreadId
+where
+    F: FnOnce() -> i32 + Send + 'static,
+{
+    crate::thread::tmanager::reap();
+    let arg = Box::into_raw(Box::new(f)) as u64;
+    x86_64::instructions::interrupts::without_interrupts(|| {
+        let base = alloc_pages(32).unwrap().as_u64();
+        let top = base.checked_add(32 * Size4KiB::SIZE).unwrap();
+        let threadctx = new_ctx(thread_trampoline::<F> as *const () as u64, arg, top);
+
+        let id = TASK_MANAGER.new_id();
+        let mut thread = Thread::new(
+            id,
+            Some(cid),
+            threadctx,
+            KernelThreadStack::new(base, 32, top),
+            kernel_api::thread::ThreadState::Ready,
+        );
+        thread.parent_id = None;
         TASK_MANAGER.push_thread(Box::new(thread));
         Scheduler::current_mut().unwrap().push_ready(id);
 

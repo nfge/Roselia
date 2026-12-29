@@ -19,6 +19,7 @@ pub mod module;
 pub mod exports;
 
 pub mod thread;
+pub mod container;
 
 pub mod symbol;
 pub mod ramfs;
