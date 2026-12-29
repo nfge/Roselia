@@ -132,4 +132,5 @@ fn panic(_info: &PanicInfo) -> ! {
     println!("Paniced on: {}", _info);
     stall(Duration::from_secs(5));
     uefi::runtime::reset(ResetType::COLD, Status::LOAD_ERROR, None);
+    loop {};
 }
