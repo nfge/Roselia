@@ -82,7 +82,7 @@ where
     })
 }
 /// Spawn in container
-pub fn spawnin<F>(cid: ContainerId,f: F) -> ThreadId
+pub fn spawnin<F>(cid: ContainerId,f: F, state: ThreadState) -> ThreadId
 where
     F: FnOnce() -> i32 + Send + 'static,
 {
@@ -99,7 +99,7 @@ where
             Some(cid),
             threadctx,
             KernelThreadStack::new(base, 32, top),
-            kernel_api::thread::ThreadState::Ready,
+            state,
         );
         thread.parent_id = None;
         TASK_MANAGER.push_thread(Box::new(thread));
