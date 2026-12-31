@@ -13,7 +13,7 @@ use x86_64::{
 
 use crate::{
     MAPPER, MULTI_ALLOCATOR, PAGETABLE_POOL_ALLOCATOR, log_err,
-    memory::{bitmap::Bitmap, pool_allocator::ensure_pool_reserve},
+    memory::{bitmap::Bitmap, pool_allocator::kensure_pool_reserve},
 };
 
 pub struct MultiAllocator<'a> {
@@ -132,7 +132,7 @@ impl<'a> MultiAllocator<'a> {
             Page::<Size4KiB>::containing_address(VirtAddr::new(frame.start_address().as_u64()));
         let guard = MAPPER.lock();
         let mapper = unsafe { (*guard.get()).as_mut().unwrap() };
-        if let Err(e) = ensure_pool_reserve(mapper) {
+        if let Err(e) = kensure_pool_reserve(mapper) {
             self.free_frame(frame);
             log_err!("Failed to grow page with e: {:#?}", e);
             if cfg!(debug_assertions) {
@@ -191,7 +191,7 @@ impl<'a> MultiAllocator<'a> {
             let frame = PhysFrame::containing_address(addr);
             let page = Page::<Size4KiB>::containing_address(VirtAddr::new(addr.as_u64()));
 
-            let result = match ensure_pool_reserve(mapper) {
+            let result = match kensure_pool_reserve(mapper) {
                 Ok(()) => {let alloc = unsafe { &mut *core::ptr::addr_of_mut!(PAGETABLE_POOL_ALLOCATOR) }
                     .as_mut()
                     .unwrap();
@@ -334,7 +334,7 @@ pub fn map(
     let guard = MAPPER.lock();
     let mut mapper = unsafe { (*guard.get()).as_mut().unwrap() };
     for p in 0..count {
-        ensure_pool_reserve(mapper)?;
+        kensure_pool_reserve(mapper)?;
 
         let addr = addr.as_u64() as usize + p * Size4KiB::SIZE as usize;
         let vaddr = virt.as_u64() as usize + p * Size4KiB::SIZE as usize;

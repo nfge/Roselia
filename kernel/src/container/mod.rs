@@ -34,7 +34,7 @@ impl ContainerManager {
 
         let pml4 = alloc_frame().unwrap();
 
-        let mut container = Container::new(id, name, pml4);
+        let mut container = Container::new(id, name, pml4, 0xFFFF_FFFF);
 
         let main_t = spawnin(id,move || main(), Stopped);
 
