@@ -5,7 +5,7 @@ use alloc::{
     collections::{BTreeMap, VecDeque},
     vec::Vec,
 };
-use kernel_api::thread::{Thread, ThreadContext, ThreadId, ThreadState};
+use kernel_api::{container::ContainerId, thread::{Thread, ThreadContext, ThreadId, ThreadState}};
 use x86_64::{
     VirtAddr,
     registers::segmentation::{GS, Segment64},
@@ -101,6 +101,9 @@ impl TaskManager {
             );
         }
         drop(thread);
+    }
+    pub fn threads_in(&self, cid: ContainerId) -> Vec<ThreadId> {
+        self.threads.lock().values().filter(|t| t.container_id == Some(cid)).map(|t| t.id).collect()
     }
 }
 

@@ -103,7 +103,9 @@ where
         );
         thread.parent_id = None;
         TASK_MANAGER.push_thread(Box::new(thread));
-        Scheduler::current_mut().unwrap().push_ready(id);
+        if state == ThreadState::Ready {
+            Scheduler::current_mut().unwrap().push_ready(id);
+        }
 
         id
     })
@@ -199,6 +201,22 @@ pub fn thread_sleep(time_ms: u64) {
     while TASK_MANAGER.get_by_tid(current, |t| t.state) == Some(ThreadState::Sleeping) {
         x86_64::instructions::interrupts::enable_and_hlt();
     }
+}
+
+pub fn resume(tid:ThreadId) -> bool {
+    x86_64::instructions::interrupts::without_interrupts(|| {
+        let state = TASK_MANAGER.get_mut_by_tid(tid, |t| {
+            if t.state != ThreadState::Stopped {
+                return false;
+            }
+            t.state = ThreadState::Ready;
+            true
+        }) == Some(true);
+        if state {
+            Scheduler::current_mut().unwrap().push_ready(tid);
+        }
+        state
+    })
 }
 
 pub fn spawn_box(f: Box<dyn FnOnce() -> i32 + Send + 'static>) -> ThreadId {

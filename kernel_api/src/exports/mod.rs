@@ -5,12 +5,16 @@ use core::fmt::Arguments;
 #[cfg(feature = "alloc")]
 use alloc::boxed::Box;
 #[cfg(feature = "alloc")]
+use alloc::string::String;
+#[cfg(feature = "alloc")]
 use alloc::vec::Vec;
 use x86_64::structures::paging::mapper::{FlagUpdateError, MapToError};
 use x86_64::{PhysAddr, VirtAddr};
 use x86_64::structures::paging::{PageTableFlags, Size4KiB};
 
 use crate::acpi_tables::mcfg::McfgEntry;
+#[cfg(feature = "alloc")]
+use crate::container::ContainerId;
 use crate::logger::loglevel::LogLevel;
 use crate::pci::PciDevice;
 
@@ -51,6 +55,11 @@ unsafe extern "Rust" {
     pub fn kill(tid: ThreadId);
     pub fn thread_sleep(time_ms: u64);
 
+    #[cfg(feature = "alloc")]
+    pub fn exec_box(name: String,main: Box<dyn FnOnce() -> i32 + Send + 'static>) -> ContainerId;
+
+    pub fn killc(cid:ContainerId);
+
     pub fn klog(args: Arguments, level: LogLevel);
     pub fn get_acpi_table() -> *const c_void;
     pub fn get_ptr_table(acpi_table: *const c_void, signature: &[u8; 4]) -> Option<*const c_void>;
@@ -83,6 +92,11 @@ pub fn spawn<F: FnOnce() -> i32 + Send + 'static>(f: F) -> ThreadId {
 #[cfg(feature = "alloc")]
 pub fn spawnc<F: FnOnce() -> i32 + Send + 'static>(f: F) -> ThreadId {
     unsafe { spawnc_box(Box::new(f)) }
+}
+
+#[cfg(feature = "alloc")]
+pub fn exec<F: FnOnce() -> i32 + Send + 'static>(name: String, main: F) -> ContainerId {
+    unsafe {exec_box(name, Box::new(main))}
 }
 
 pub macro kprint($($arg:tt)*) {

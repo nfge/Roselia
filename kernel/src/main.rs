@@ -24,31 +24,22 @@ mod vfs;
 
 // mod uart;
 use crate::{
-    func::reset,
-    gop::{color::Color, graphics::Graphics},
-    lock::{CurrentThreadId, ThreadSpinMutex},
-    memory::{
+    container::{ContainerManager, exec}, func::reset, gop::{color::Color, graphics::Graphics}, lock::{CurrentThreadId, ThreadSpinMutex}, memory::{
         multi_allocator::{MultiAllocator, alloc_frames, map},
         pool_allocator::{POOL_GROW_COST, PoolAllocator},
-    },
-    module::{MODULEIDS, export::init_exports, load_module},
-    ramfs::{RamFs, init_ramfs},
-    terminal::Terminal,
-    thread::{scheduler::Scheduler, spawn, tmanager::TaskManager},
-    timer::{TSC_FREQ, sleep::spin_sleep},
+    }, module::{MODULEIDS, export::init_exports, load_module}, ramfs::{RamFs, init_ramfs}, terminal::Terminal, thread::{scheduler::Scheduler, spawn, tmanager::TaskManager}, timer::{TSC_FREQ, sleep::spin_sleep},
 };
 
-use alloc::{boxed::Box, vec::Vec};
+use alloc::{boxed::Box, string::ToString, vec::Vec};
 use bootinfo::{
     BootInfo,
     reset::ResetFn,
     time::OriginalGetTimeFn,
     variable::{GetVar, SetVar},
 };
-use core::{cell::UnsafeCell, ffi::c_void, panic::PanicInfo};
+use core::{cell::UnsafeCell, ffi::c_void, panic::PanicInfo, sync::atomic::AtomicU64};
 use kernel_api::{
-    acpi_tables::mcfg::Mcfg,
-    module::{
+    acpi_tables::mcfg::Mcfg, module::{
         Module, ModuleArgs, ModuleType,
         raw::{RawModule, RawModules},
     },
@@ -75,9 +66,11 @@ static mut TERMINAL: *mut Terminal = core::ptr::null_mut();
 static mut RAMFS: *mut RamFs = core::ptr::null_mut();
 static mut MULTI_ALLOCATOR: Option<MultiAllocator<'static>> = None;
 static mut PAGETABLE_POOL_ALLOCATOR: Option<PoolAllocator> = None;
+static KERNEL_PML4: AtomicU64 = AtomicU64::new(0);
 static mut MODULES: Option<Vec<Module>> = None;
 
 static TASK_MANAGER: TaskManager = TaskManager::new();
+static CONTAINERS: ContainerManager = ContainerManager::new(); 
 
 // static MAPPER: Mutex<Option<OffsetPageTable<'static>>> = Mutex::new(None);
 static MAPPER: ReentrantMutex<
@@ -132,6 +125,8 @@ pub extern "sysv64" fn kernel_main(boot_ptr: *const BootInfo) -> ! {
 
         let pml4_frame =
             PhysFrame::containing_address(PhysAddr::new(allocator.alloc_frames(1).unwrap()));
+        
+        KERNEL_PML4.store(pml4_frame.start_address().as_u64(), core::sync::atomic::Ordering::Relaxed);
 
         allocator.set_reserved(POOL_GROW_COST);
 
